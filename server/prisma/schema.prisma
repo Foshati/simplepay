@@ -1,66 +1,140 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mongodb"
   url      = env("DATABASE_URL")
 }
 
-model User {
-  id        String   @id @default(cuid())
-  walletAddress String @unique
-  name      String?
-  email     String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+model Merchant {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  walletAddress   String   @unique
+  businessName    String
+  email           String?
+  website         String?
+  description     String?
+  logo            String?
+  isActive        Boolean  @default(true)
+  apiKey          String   @unique @default(cuid())
+  webhookUrl      String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  // Statistics
+  totalSales      Float    @default(0)
+  totalOrders     Int      @default(0)
   
   // Relations
-  products  Product[]
-  purchasesMade Purchase[] @relation("Buyer")
-  salesMade     Purchase[] @relation("Seller")
+  paymentLinks    PaymentLink[]
+  transactions    Transaction[]
   
-  @@map("users")
+  @@map("merchants")
 }
 
-model Product {
-  id          String   @id @default(cuid())
-  name        String
-  description String?
-  price       Float    // Price in ETH
-  imageUrl    String?
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+model PaymentLink {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  linkId          String   @unique @default(cuid())
+  merchantId      String   @db.ObjectId
+  merchant        Merchant @relation(fields: [merchantId], references: [id])
   
-  // Relations
-  sellerId    String
-  seller      User     @relation(fields: [sellerId], references: [id])
-  purchases   Purchase[]
+  // Payment Details
+  title           String
+  description     String?
+  amount          Float    // Amount in ETH
+  currency        String   @default("ETH")
+  orderId         String?
   
-  @@map("products")
-}
-
-model Purchase {
-  id              String   @id @default(cuid())
-  txHash          String   @unique
-  paymentId       Int      // Smart contract payment ID
-  amount          Float    // Total amount paid
-  commission      Float    // Commission taken
-  status          String   @default("pending") // pending, completed, failed
+  // Settings
+  isActive        Boolean  @default(true)
+  expiresAt       DateTime?
+  maxUses         Int?
+  currentUses     Int      @default(0)
+  
+  // Customization
+  successUrl      String?
+  cancelUrl       String?
+  webhookUrl      String?
+  customData      Json?
+  
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   
   // Relations
-  buyerId         String
-  buyer           User     @relation("Buyer", fields: [buyerId], references: [id])
-  sellerId        String
-  seller          User     @relation("Seller", fields: [sellerId], references: [id])
-  productId       String
-  product         Product  @relation(fields: [productId], references: [id])
+  transactions    Transaction[]
   
-  @@map("purchases")
+  @@map("payment_links")
+}
+
+model Transaction {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  txHash          String   @unique
+  paymentId       Int      // Smart contract payment ID
+  
+  // Payment Details
+  amount          Float    // Total amount paid in ETH
+  commission      Float    // Commission taken
+  merchantAmount  Float    // Amount sent to merchant
+  currency        String   @default("ETH")
+  
+  // Addresses
+  buyerAddress    String
+  merchantAddress String
+  
+  // Order Info  
+  orderId         String?
+  description     String?
+  
+  // Status
+  status          String   @default("pending") // pending, completed, failed, expired
+  blockNumber     Int?
+  gasUsed         String?
+  gasPrice        String?
+  
+  // Relations
+  merchantId      String   @db.ObjectId
+  merchant        Merchant @relation(fields: [merchantId], references: [id])
+  paymentLinkId   String?  @db.ObjectId
+  paymentLink     PaymentLink? @relation(fields: [paymentLinkId], references: [id])
+  
+  // Metadata
+  userAgent       String?
+  ipAddress       String?
+  customData      Json?
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  @@map("transactions")
+}
+
+model ApiKey {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  merchantId    String   @db.ObjectId
+  keyHash       String   @unique
+  name          String
+  permissions   String[] // ['read', 'write', 'webhook']
+  isActive      Boolean  @default(true)
+  lastUsed      DateTime?
+  expiresAt     DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  @@map("api_keys")
+}
+
+model WebhookLog {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  merchantId    String   @db.ObjectId
+  url           String
+  method        String   @default("POST")
+  headers       Json?
+  payload       Json
+  response      Json?
+  statusCode    Int?
+  success       Boolean  @default(false)
+  attempts      Int      @default(1)
+  lastAttempt   DateTime @default(now())
+  createdAt     DateTime @default(now())
+  
+  @@map("webhook_logs")
 }
