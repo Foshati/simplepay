@@ -5,136 +5,138 @@ generator client {
 datasource db {
   provider = "mongodb"
   url      = env("DATABASE_URL")
+  relationMode = "prisma"
 }
 
 model Merchant {
-  id              String   @id @default(auto()) @map("_id") @db.ObjectId
-  walletAddress   String   @unique
-  businessName    String
-  email           String?
-  website         String?
-  description     String?
-  logo            String?
-  isActive        Boolean  @default(true)
-  apiKey          String   @unique @default(cuid())
-  webhookUrl      String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  walletAddress String   @unique
+  businessName  String
+  email         String?
+  website       String?
+  description   String?
+  logo          String?
+  isActive      Boolean  @default(true)
+  apiKey        String   @unique @default(cuid())
+  webhookUrl    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
   // Statistics
-  totalSales      Float    @default(0)
-  totalOrders     Int      @default(0)
-  
+  totalSales  Float @default(0)
+  totalOrders Int   @default(0)
+
   // Relations
-  paymentLinks    PaymentLink[]
-  transactions    Transaction[]
-  
+  paymentLinks PaymentLink[]
+  transactions Transaction[]
+
   @@map("merchants")
 }
 
 model PaymentLink {
-  id              String   @id @default(auto()) @map("_id") @db.ObjectId
-  linkId          String   @unique @default(cuid())
-  merchantId      String   @db.ObjectId
-  merchant        Merchant @relation(fields: [merchantId], references: [id])
-  
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  linkId     String   @unique @default(cuid())
+  merchantId String   @db.ObjectId
+  merchant   Merchant @relation(fields: [merchantId], references: [id])
+
   // Payment Details
-  title           String
-  description     String?
-  amount          Float    // Amount in ETH
-  currency        String   @default("ETH")
-  orderId         String?
-  
+  title       String
+  description String?
+  amount      Float // Amount in ETH
+  currency    String  @default("ETH")
+  orderId     String?
+
   // Settings
-  isActive        Boolean  @default(true)
-  expiresAt       DateTime?
-  maxUses         Int?
-  currentUses     Int      @default(0)
-  
+  isActive    Boolean   @default(true)
+  expiresAt   DateTime?
+  maxUses     Int?
+  currentUses Int       @default(0)
+
   // Customization
-  successUrl      String?
-  cancelUrl       String?
-  webhookUrl      String?
-  customData      Json?
-  
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  
+  successUrl String?
+  cancelUrl  String?
+  webhookUrl String?
+  customData Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   // Relations
-  transactions    Transaction[]
-  
+  transactions Transaction[]
+
   @@map("payment_links")
 }
 
 model Transaction {
-  id              String   @id @default(auto()) @map("_id") @db.ObjectId
-  txHash          String   @unique
-  paymentId       Int      // Smart contract payment ID
-  
+  id        String @id @default(auto()) @map("_id") @db.ObjectId
+  txHash    String @unique
+  paymentId Int // Smart contract payment ID
+
   // Payment Details
-  amount          Float    // Total amount paid in ETH
-  commission      Float    // Commission taken
-  merchantAmount  Float    // Amount sent to merchant
-  currency        String   @default("ETH")
-  
+  amount         Float // Total amount paid in ETH
+  commission     Float // Commission taken
+  merchantAmount Float // Amount sent to merchant
+  currency       String @default("ETH")
+
   // Addresses
   buyerAddress    String
   merchantAddress String
-  
+
   // Order Info  
-  orderId         String?
-  description     String?
-  
+  orderId     String?
+  description String?
+
   // Status
-  status          String   @default("pending") // pending, completed, failed, expired
-  blockNumber     Int?
-  gasUsed         String?
-  gasPrice        String?
-  
+  status      String  @default("pending") // pending, completed, failed, expired
+  blockNumber Int?
+  gasUsed     String?
+  gasPrice    String?
+
   // Relations
-  merchantId      String   @db.ObjectId
-  merchant        Merchant @relation(fields: [merchantId], references: [id])
-  paymentLinkId   String?  @db.ObjectId
-  paymentLink     PaymentLink? @relation(fields: [paymentLinkId], references: [id])
-  
+  merchantId    String       @db.ObjectId
+  merchant      Merchant     @relation(fields: [merchantId], references: [id])
+  paymentLinkId String?      @db.ObjectId
+  paymentLink   PaymentLink? @relation(fields: [paymentLinkId], references: [id])
+
   // Metadata
-  userAgent       String?
-  ipAddress       String?
-  customData      Json?
-  
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  
+  userAgent  String?
+  ipAddress  String?
+  customData Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@map("transactions")
 }
 
 model ApiKey {
-  id            String   @id @default(auto()) @map("_id") @db.ObjectId
-  merchantId    String   @db.ObjectId
-  keyHash       String   @unique
-  name          String
-  permissions   String[] // ['read', 'write', 'webhook']
-  isActive      Boolean  @default(true)
-  lastUsed      DateTime?
-  expiresAt     DateTime?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  merchantId  String    @db.ObjectId
+  keyHash     String    @unique
+  name        String
+  permissions String[] // ['read', 'write', 'webhook']
+  isActive    Boolean   @default(true)
+  lastUsed    DateTime?
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
   @@map("api_keys")
 }
 
 model WebhookLog {
-  id            String   @id @default(auto()) @map("_id") @db.ObjectId
-  merchantId    String   @db.ObjectId
-  url           String
-  method        String   @default("POST")
-  headers       Json?
-  payload       Json
-  response      Json?
-  statusCode    Int?
-  success       Boolean  @default(false)
-  attempts      Int      @default(1)
-  lastAttempt   DateTime @default(now())
-  createdAt     DateTime @default(now())
-  
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  merchantId  String   @db.ObjectId
+  url         String
+  method      String   @default("POST")
+  headers     Json?
+  payload     Json
+  response    Json?
+  statusCode  Int?
+  success     Boolean  @default(false)
+  attempts    Int      @default(1)
+  lastAttempt DateTime @default(now())
+  createdAt   DateTime @default(now())
+
   @@map("webhook_logs")
 }

@@ -1,17 +1,17 @@
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import { PrismaClient } from '@prisma/client';
 import { ethers } from 'ethers';
 import { z } from 'zod';
 import QRCode from 'qrcode';
 import crypto from 'crypto';
 import axios from 'axios';
+import db from "./db"
+
 
 dotenv.config();
 
 const app = express();
-const prisma = new PrismaClient();
 const PORT = process.env.PORT || 3001;
 
 // Middleware
@@ -89,7 +89,7 @@ const sendWebhook = async (url: string, payload: any, merchantId: string) => {
     });
 
     // Log webhook
-    await prisma.webhookLog.create({
+    await db.webhookLog.create({
       data: {
         merchantId,
         url,
@@ -103,7 +103,7 @@ const sendWebhook = async (url: string, payload: any, merchantId: string) => {
     return true;
   } catch (error: any) {
     // Log failed webhook
-    await prisma.webhookLog.create({
+    await db.webhookLog.create({
       data: {
         merchantId,
         url,
@@ -125,7 +125,7 @@ app.post('/api/merchants/register', async (req: Request, res: Response): Promise
   try {
     const merchantData = RegisterMerchantSchema.parse(req.body);
 
-    const existingMerchant = await prisma.merchant.findUnique({
+    const existingMerchant = await db.merchant.findUnique({
       where: { walletAddress: merchantData.walletAddress }
     });
 
@@ -134,7 +134,7 @@ app.post('/api/merchants/register', async (req: Request, res: Response): Promise
       return;
     }
 
-    const merchant = await prisma.merchant.create({
+    const merchant = await db.merchant.create({
       data: {
         ...merchantData,
         apiKey: generateApiKey()
@@ -164,7 +164,7 @@ app.get('/api/merchants/:walletAddress', async (req: Request, res: Response): Pr
   try {
     const { walletAddress } = req.params;
 
-    const merchant = await prisma.merchant.findUnique({
+    const merchant = await db.merchant.findUnique({
       where: { walletAddress },
       include: {
         paymentLinks: {
@@ -196,7 +196,7 @@ app.post('/api/merchants/:walletAddress/payment-links', async (req: Request, res
     const { walletAddress } = req.params;
     const paymentData = CreatePaymentLinkSchema.parse(req.body);
 
-    const merchant = await prisma.merchant.findUnique({
+    const merchant = await db.merchant.findUnique({
       where: { walletAddress }
     });
 
@@ -205,7 +205,7 @@ app.post('/api/merchants/:walletAddress/payment-links', async (req: Request, res
       return;
     }
 
-    const paymentLink = await prisma.paymentLink.create({
+    const paymentLink = await db.paymentLink.create({
       data: {
         ...paymentData,
         merchantId: merchant.id,
@@ -237,7 +237,7 @@ app.get('/api/payment-links/:linkId', async (req: Request, res: Response): Promi
   try {
     const { linkId } = req.params;
 
-    const paymentLink = await prisma.paymentLink.findUnique({
+    const paymentLink = await db.paymentLink.findUnique({
       where: { linkId },
       include: {
         merchant: {
@@ -287,7 +287,7 @@ app.post('/api/payments/process', async (req: Request, res: Response): Promise<v
     let merchant = null;
 
     if (linkId) {
-      paymentLink = await prisma.paymentLink.findUnique({
+      paymentLink = await db.paymentLink.findUnique({
         where: { linkId },
         include: { merchant: true }
       });
@@ -301,7 +301,7 @@ app.post('/api/payments/process', async (req: Request, res: Response): Promise<v
     } else {
       // Direct payment without link
       const { merchantWalletAddress } = req.body;
-      merchant = await prisma.merchant.findUnique({
+      merchant = await db.merchant.findUnique({
         where: { walletAddress: merchantWalletAddress }
       });
 
@@ -312,7 +312,7 @@ app.post('/api/payments/process', async (req: Request, res: Response): Promise<v
     }
 
     // Create transaction record
-    const transaction = await prisma.transaction.create({
+    const transaction = await db.transaction.create({
       data: {
         txHash: paymentData.txHash,
         paymentId: paymentData.paymentId,
@@ -333,7 +333,7 @@ app.post('/api/payments/process', async (req: Request, res: Response): Promise<v
     });
 
     // Update merchant statistics
-    await prisma.merchant.update({
+    await db.merchant.update({
       where: { id: merchant.id },
       data: {
         totalSales: { increment: paymentData.amount },
@@ -343,7 +343,7 @@ app.post('/api/payments/process', async (req: Request, res: Response): Promise<v
 
     // Update payment link usage
     if (paymentLink) {
-      await prisma.paymentLink.update({
+      await db.paymentLink.update({
         where: { id: paymentLink.id },
         data: {
           currentUses: { increment: 1 }
@@ -431,7 +431,7 @@ app.get('/api/merchants/:walletAddress/transactions', async (req: Request, res: 
     const { walletAddress } = req.params;
     const { page = '1', limit = '10', status } = req.query;
 
-    const merchant = await prisma.merchant.findUnique({
+    const merchant = await db.merchant.findUnique({
       where: { walletAddress }
     });
 
@@ -448,7 +448,7 @@ app.get('/api/merchants/:walletAddress/transactions', async (req: Request, res: 
       where.status = status;
     }
 
-    const transactions = await prisma.transaction.findMany({
+    const transactions = await db.transaction.findMany({
       where,
       orderBy: { createdAt: 'desc' },
       skip,
@@ -463,7 +463,7 @@ app.get('/api/merchants/:walletAddress/transactions', async (req: Request, res: 
       }
     });
 
-    const total = await prisma.transaction.count({ where });
+    const total = await db.transaction.count({ where });
 
     res.json({
       transactions,
