@@ -1,0 +1,12 @@
+Deploy کردن:
+bash# Deploy روی localhost (برای تست)
+npx hardhat node
+npx hardhat run scripts/deploy.js --network localhost
+
+# Deploy روی Sepolia testnet
+npx hardhat run scripts/deploy.js --network sepolia
+
+npx hardhat run scripts/deploy.js
+
+
+npx hardhat run scripts/interact.js --network localhost

@@ -1,0 +1,66 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  walletAddress String @unique
+  name      String?
+  email     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relations
+  products  Product[]
+  purchasesMade Purchase[] @relation("Buyer")
+  salesMade     Purchase[] @relation("Seller")
+  
+  @@map("users")
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  price       Float    // Price in ETH
+  imageUrl    String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  sellerId    String
+  seller      User     @relation(fields: [sellerId], references: [id])
+  purchases   Purchase[]
+  
+  @@map("products")
+}
+
+model Purchase {
+  id              String   @id @default(cuid())
+  txHash          String   @unique
+  paymentId       Int      // Smart contract payment ID
+  amount          Float    // Total amount paid
+  commission      Float    // Commission taken
+  status          String   @default("pending") // pending, completed, failed
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  // Relations
+  buyerId         String
+  buyer           User     @relation("Buyer", fields: [buyerId], references: [id])
+  sellerId        String
+  seller          User     @relation("Seller", fields: [sellerId], references: [id])
+  productId       String
+  product         Product  @relation(fields: [productId], references: [id])
+  
+  @@map("purchases")
+}
